@@ -1,5 +1,11 @@
 <script setup>
-import { roadmap } from '../../data/homeContent.js'
+function scrollToSection(target) {
+  const el = document.getElementById(target)
+  if (!el) return
+  // 显式计算目标位置并预留固定导航栏高度，避免标题被遮挡
+  const top = el.getBoundingClientRect().top + window.scrollY - 72
+  window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' })
+}
 </script>
 
 <template>
@@ -11,18 +17,15 @@ import { roadmap } from '../../data/homeContent.js'
       </div>
 
       <nav class="footer__nav" aria-label="页脚导航">
-        <a href="#features">核心功能</a>
-        <a href="#highlights">产品特色</a>
-        <a href="#roadmap">开发计划</a>
+        <button type="button" @click="scrollToSection('features')">核心功能</button>
+        <button type="button" @click="scrollToSection('highlights')">产品特色</button>
+        <button type="button" @click="scrollToSection('workflow')">使用流程</button>
+        <router-link to="/workbench">工作台</router-link>
       </nav>
     </div>
 
     <div class="container footer__bottom">
-      <span>© {{ new Date().getFullYear() }} 组迹 TeamSign · Web 前端课程期末项目</span>
-      <span class="footer__version">
-        <i></i>
-        V0.1 · 开发中 · {{ roadmap.length }} 个版本规划中
-      </span>
+      <span>© {{ new Date().getFullYear() }} 组迹 TeamSign</span>
     </div>
   </footer>
 </template>
@@ -61,12 +64,20 @@ import { roadmap } from '../../data/homeContent.js'
   flex-shrink: 0;
 }
 
-.footer__nav a {
+.footer__nav a,
+.footer__nav button {
   font-size: 14px;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
   transition: color 0.2s ease;
 }
 
-.footer__nav a:hover {
+.footer__nav a:hover,
+.footer__nav button:hover {
   color: #fff;
 }
 
@@ -79,32 +90,6 @@ import { roadmap } from '../../data/homeContent.js'
   padding-top: 24px;
   font-size: 13px;
   color: rgba(255, 255, 255, 0.45);
-}
-
-.footer__version {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.footer__version i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--color-warning);
-  animation: footer-pulse 1.8s ease-out infinite;
-}
-
-@keyframes footer-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45);
-  }
-  70% {
-    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
-  }
 }
 
 @media (max-width: 640px) {

@@ -3,24 +3,40 @@ import BrandLogo from '../BrandLogo.vue'
 
 defineEmits(['open-roadmap'])
 
+// 使用 hash 路由后，页内定位改为 JS 滚动，避免裸锚点破坏路由地址
 const navLinks = [
-  { label: '核心功能', href: '#features' },
-  { label: '产品特色', href: '#highlights' },
-  { label: '开发计划', href: '#roadmap' },
+  { label: '核心功能', target: 'features' },
+  { label: '产品特色', target: 'highlights' },
+  { label: '使用流程', target: 'workflow' },
 ]
+
+function scrollToSection(target) {
+  const el = document.getElementById(target)
+  if (!el) return
+  // 显式计算目标位置并预留固定导航栏高度，避免标题被遮挡
+  const top = el.getBoundingClientRect().top + window.scrollY - 72
+  window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' })
+}
 </script>
 
 <template>
   <header class="header">
     <div class="container header__inner">
-      <a class="header__logo" href="#top" aria-label="组迹首页">
+      <a class="header__logo" href="#/" aria-label="组迹首页">
         <BrandLogo :size="34" />
       </a>
 
       <nav class="header__nav" aria-label="页面导航">
-        <a v-for="link in navLinks" :key="link.href" :href="link.href" class="header__link">
+        <button
+          v-for="link in navLinks"
+          :key="link.target"
+          type="button"
+          class="header__link"
+          @click="scrollToSection(link.target)"
+        >
           {{ link.label }}
-        </a>
+        </button>
+        <router-link to="/workbench" class="header__link">工作台</router-link>
       </nav>
 
       <div class="header__actions">
@@ -30,7 +46,7 @@ const navLinks = [
           round
           @click="$emit('open-roadmap')"
         >
-          查看功能规划
+          查看产品功能
         </el-button>
       </div>
     </div>
@@ -68,6 +84,11 @@ const navLinks = [
   font-size: 15px;
   font-weight: 500;
   color: var(--ink-700);
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
   transition: color 0.2s ease;
 }
 

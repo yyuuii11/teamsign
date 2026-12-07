@@ -1,5 +1,71 @@
-# Vue 3 + Vite
+# 组迹 TeamSign
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+面向大学生课程小组与竞赛团队的协作管理工具：任务分工、进度追踪、风险预警、贡献留痕，并提供基于智谱 GLM 大模型的 AI 智能分析。
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+> **重要说明**：TeamSign 是单机 Web 应用——所有项目数据保存在**浏览器 localStorage** 中，不做云端存储，**不支持多人实时同步**（不同浏览器/设备的数据相互独立，可用 JSON 备份文件手动迁移）。AI 分析为只读建议，不会修改任何项目数据。
+
+## 功能
+
+四项核心功能：
+
+1. **项目与任务分工**：创建小组项目、管理成员，为任务设置负责人、截止日期和优先级
+2. **任务看板与进度管理**：待办 / 进行中 / 已完成三列看板，自动统计完成率
+3. **进度风险预警**：根据截止日期自动识别逾期、今日截止、临期任务
+4. **成果留痕与成员贡献**：成果链接与版本历史记录，生成成员贡献与项目进度报告
+
+额外增强：
+
+5. **AI 智能分析**（已接入智谱 GLM 真实模型）：读取当前项目任务与成员数据，分析风险、成员负荷与任务优先级，生成结构化建议
+
+## 快速开始
+
+```bash
+npm install
+npm run dev      # 本地开发（http://localhost:5173）
+npm run build    # 生产构建（base 为 /teamsign/，部署到子路径）
+```
+
+- 生产环境构建产物部署于 `http://<host>/teamsign/` 子路径（vite.config.js 仅在 build 时设置 base），hash 路由无需服务器路由回退配置。
+
+## 演示项目
+
+- 首页点击「**立即体验演示项目**」：首次访问自动生成完整演示数据（成员、任务、风险、成果、交接记录），无需注册登录
+- 工作台「数据管理」卡可**重建演示项目**（不影响已有项目）
+- 演示数据以当天日期为基准生成，风险场景始终有效
+
+## 数据存储与备份
+
+- 数据保存在浏览器 `localStorage`（键 `teamsign_data_v1`），刷新不丢失，清空浏览器数据会丢失
+- 工作台支持 **JSON 导出备份 / 导入恢复**（导入前有格式与版本校验，覆盖前需二次确认）
+
+## AI 智能分析后端（可选）
+
+前端 AI 请求由轻量 Node.js 代理转发至智谱 API，**API Key 只保存在服务端**，不会进入前端代码或浏览器请求。
+
+```bash
+cd server
+cp .env.example .env    # 填入 GLM_API_KEY，公网部署必须设 HOST=127.0.0.1
+npm start               # 默认监听 127.0.0.1:8787
+```
+
+环境变量（`server/.env`，已被 .gitignore 排除）：
+
+| 变量 | 说明 |
+|---|---|
+| `GLM_API_KEY` | 智谱开放平台 API Key（必填，真实模式） |
+| `AI_MODEL` | 模型 ID，默认 `glm-4-flash-250414`（免费档） |
+| `PORT` / `HOST` | 监听端口（默认 8787）/ 监听地址（公网部署必须 `127.0.0.1`） |
+| `AI_MOCK` | `1` 返回模拟结果（前端联调用，界面标注模拟数据）；`0` 真实调用 |
+| `AI_DAILY_LIMIT` | 每日分析次数上限（默认 60，0 不限） |
+| `MAX_CONCURRENT` | 同时进行的模型请求上限（默认 3） |
+| `CORS_ORIGIN` | 跨域来源（公网部署改为站点域名） |
+
+内置保护：每 IP 3 次/分 + 全局 10 次/分限流、16KB 请求体上限、60 秒超时、请求白名单校验、模型输出清洗与降级。
+
+Nginx 反向代理（与 `/teamsign/` 静态配置平级）：
+
+```nginx
+location /api/ai/ {
+    proxy_pass http://127.0.0.1:8787;
+}
+```

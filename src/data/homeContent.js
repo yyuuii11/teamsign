@@ -1,6 +1,5 @@
 /**
- * 首页静态内容（V0.1）
- * 后续接入动态数据时可替换为接口或 localStorage 读取
+ * 首页静态内容
  */
 
 /** 四项核心功能介绍卡片 */
@@ -9,7 +8,7 @@ export const features = [
     key: 'project',
     title: '项目与成员管理',
     desc: '创建小组项目、添加成员，为每个任务设置负责人、截止日期与优先级，分工一目了然。',
-    tag: '规划 V0.2',
+    tag: '任务分工',
     tone: 'indigo',
     icon: 'folder',
   },
@@ -17,7 +16,7 @@ export const features = [
     key: 'board',
     title: '任务看板与进度汇总',
     desc: '在看板上更新「待办 / 进行中 / 已完成」状态，自动汇总项目整体完成进度。',
-    tag: '规划 V0.3',
+    tag: '状态看板',
     tone: 'sky',
     icon: 'board',
   },
@@ -25,7 +24,7 @@ export const features = [
     key: 'risk',
     title: '进度风险预警',
     desc: '根据任务状态与截止日期，自动识别临期、逾期任务，生成团队风险提醒清单。',
-    tag: '规划 V0.4',
+    tag: '自动预警',
     tone: 'amber',
     icon: 'alert',
   },
@@ -33,11 +32,19 @@ export const features = [
     key: 'report',
     title: '贡献留痕与报告',
     desc: '记录任务成果链接、提交时间与修改历史，一键生成成员贡献与项目进度报告。',
-    tag: '规划 V0.5',
+    tag: '贡献报告',
     tone: 'emerald',
     icon: 'chart',
   },
 ]
+
+/**
+ * AI 增强功能（第五项，单独突出，区别于课程申报的四项核心功能）
+ */
+export const aiEnhance = {
+  title: 'AI 智能分析',
+  desc: '已接入智谱 GLM 真实大模型：一键读取项目任务与成员数据，自动分析进度风险、成员负荷与任务优先级，生成结构化改进建议。AI 只提供建议，不修改任何项目数据。',
+}
 
 /** 产品特色 */
 export const highlights = [
@@ -57,42 +64,33 @@ export const highlights = [
   },
 ]
 
-/** 功能规划（版本路线图） */
-export const roadmap = [
+/**
+ * 产品功能总览（「查看产品功能」弹窗内容）
+ * 仅列出代码中真实可用的功能
+ */
+export const productFeatures = [
   {
-    version: 'V0.1',
-    name: '首页与品牌展示',
-    desc: '完成官网首页、品牌标识与整体视觉体系，搭建规范的前端工程结构。',
-    status: 'current',
-  },
-  {
-    version: 'V0.2',
     name: '项目与成员管理',
-    desc: '创建小组项目、添加成员，为任务设置负责人、截止日期与优先级。',
-    status: 'todo',
+    desc: '创建小组项目并设置类型与简介，添加成员、指定组长角色，支持随时修改与删除。',
   },
   {
-    version: 'V0.3',
-    name: '任务看板与进度汇总',
-    desc: '看板视图与任务状态流转，自动汇总项目整体完成进度。',
-    status: 'todo',
+    name: '任务看板与进度统计',
+    desc: '待办、进行中、已完成三列看板，快捷按钮流转任务状态，自动汇总项目整体完成率。',
   },
   {
-    version: 'V0.4',
-    name: '进度风险预警',
-    desc: '识别临期、逾期任务，生成风险提醒清单。',
-    status: 'todo',
+    name: '截止日期与风险提醒',
+    desc: '按截止日期自动识别逾期、今日截止与临期任务，风险清单与工作台汇总实时更新。',
   },
   {
-    version: 'V0.5',
-    name: '贡献留痕与报告',
-    desc: '记录成果链接、提交时间与修改历史，生成成员贡献及项目进度报告。',
-    status: 'todo',
+    name: '任务交接与贡献留痕',
+    desc: '成员退出时交接未完成任务并保留历史记录，成果提交与修改全程留痕，贡献不丢失。',
   },
   {
-    version: 'V1.0',
-    name: '本地存储与上线部署',
-    desc: '数据 localStorage 持久化、移动端体验优化，部署至阿里云 Nginx 提供公网访问。',
-    status: 'todo',
+    name: '数据备份与恢复',
+    desc: '一键导出全部项目数据为 JSON 备份文件，支持校验后导入恢复，换设备不掉数据。',
+  },
+  {
+    name: '项目成果汇总与报告',
+    desc: '自动生成包含进度、成员参与、成果提交与交接记录的项目报告，支持一键复制与打印。',
   },
 ]

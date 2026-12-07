@@ -1,5 +1,5 @@
 <script setup>
-import { features } from '../../data/homeContent.js'
+import { features, aiEnhance } from '../../data/homeContent.js'
 
 const icons = {
   folder:
@@ -56,6 +56,17 @@ const tones = {
           <span class="feature-card__tag">{{ item.tag }}</span>
         </article>
       </div>
+
+      <!-- AI 增强：单独高亮，区别于四项核心功能 -->
+      <aside class="ai-banner">
+        <span class="ai-banner__icon" aria-hidden="true">✦</span>
+        <div class="ai-banner__body">
+          <h3 class="ai-banner__title">
+            {{ aiEnhance.title }}<span class="ai-banner__badge">AI 增强</span>
+          </h3>
+          <p class="ai-banner__desc">{{ aiEnhance.desc }}</p>
+        </div>
+      </aside>
     </div>
   </section>
 </template>
@@ -113,6 +124,62 @@ const tones = {
 @media (max-width: 560px) {
   .feature-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---- AI 增强横幅 ---- */
+.ai-banner {
+  margin-top: 24px;
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  border: 1px solid rgba(124, 58, 237, 0.25);
+  background: linear-gradient(90deg, rgba(124, 58, 237, 0.07), rgba(59, 130, 246, 0.07));
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+}
+
+.ai-banner__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--brand-gradient);
+  color: #fff;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.ai-banner__title {
+  font-size: 17px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-banner__badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7c3aed;
+  background: rgba(124, 58, 237, 0.1);
+  border-radius: var(--radius-pill);
+  padding: 3px 10px;
+}
+
+.ai-banner__desc {
+  font-size: 14px;
+  color: var(--ink-500);
+  margin-top: 6px;
+  max-width: 760px;
+}
+
+@media (max-width: 560px) {
+  .ai-banner {
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
   }
 }
 </style>

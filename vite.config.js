@@ -7,4 +7,13 @@ import { defineConfig } from 'vite'
 export default defineConfig(({ command }) => ({
   base: command === 'build' ? '/teamsign/' : '/',
   plugins: [vue()],
+  server: {
+    // 本地开发时把 AI 接口请求代理到 Node 分析服务（node server/ai-server.mjs）
+    proxy: {
+      '/api/ai': {
+        target: 'http://localhost:8787',
+        changeOrigin: true,
+      },
+    },
+  },
 }))

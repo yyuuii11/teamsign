@@ -1,0 +1,15 @@
+{
+  "name": "teamsign-ai-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "组迹 TeamSign AI 分析服务（零依赖 Node.js 代理，转发智谱 GLM API）",
+  "main": "ai-server.mjs",
+  "scripts": {
+    "start": "node ai-server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {}
+}
