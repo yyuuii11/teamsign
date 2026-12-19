@@ -17,14 +17,9 @@ const coreFeatures = [
   { title: '成果与贡献留痕', desc: '版本历史 · 贡献报告', color: '#059669' },
 ]
 
-/** 一键体验：无演示数据时自动生成（不影响已有项目），并直接进入演示项目详情页 */
-function startDemo() {
-  const demo = projectStore.ensureDemoProject() || projectStore.recreateDemoProject()
-  if (demo) {
-    router.push({ name: 'project-detail', params: { id: demo.id } })
-    return
-  }
-  router.push({ name: 'workbench' })
+/** 统一使用流程：首页 → 演示登录 → 工作台（主按钮进入演示登录页） */
+function startUsing() {
+  router.push({ name: 'login' })
 }
 
 function scrollToSection(target) {
@@ -93,11 +88,11 @@ const riskFloat = computed(() => {
         </p>
 
         <div class="hero__actions">
-          <el-button type="primary" size="large" round @click="startDemo">
-            立即体验演示项目
+          <el-button type="primary" size="large" round @click="startUsing">
+            开始使用
           </el-button>
-          <el-button size="large" round plain @click="$router.push({ name: 'workbench' })">
-            进入工作台
+          <el-button size="large" round plain @click="scrollToSection('features')">
+            了解核心功能
           </el-button>
         </div>
 
@@ -123,9 +118,6 @@ const riskFloat = computed(() => {
           </div>
         </div>
 
-        <button type="button" class="hero__more" @click="scrollToSection('features')">
-          了解核心功能 ↓
-        </button>
       </div>
 
       <!-- 右侧：看板预览（真实演示项目口径） -->
@@ -416,22 +408,6 @@ const riskFloat = computed(() => {
   font-size: 11px;
   color: var(--ink-500);
   margin-top: 3px;
-}
-
-.hero__more {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink-500);
-  background: none;
-  border: none;
-  padding: 0;
-  font-family: inherit;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-
-.hero__more:hover {
-  color: var(--brand-primary);
 }
 
 /* ---- 右侧看板预览 ---- */

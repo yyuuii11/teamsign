@@ -17,6 +17,9 @@ const props = defineProps({
 /* ---- 成员统计（实时 computed，数据变化自动更新） ---- */
 const members = computed(() => getAllMembers(props.project))
 const memberStats = computed(() => getMemberStats(props.project))
+/** 在组成员与历史退出成员分开统计展示 */
+const activeMembers = computed(() => members.value.filter((member) => !member.exited))
+const exitedMembers = computed(() => members.value.filter((member) => member.exited))
 const hasAnyRecord = computed(() =>
   members.value.some((member) => {
     const own = memberStats.value.get(member.id)
@@ -75,56 +78,128 @@ function printReport() {
 
 <template>
   <div class="contrib">
-    <!-- 成员统计卡片 -->
-    <div v-if="members.length" class="contrib__grid">
-      <article
-        v-for="member in members"
-        :key="member.id"
-        class="contrib-card"
-        :class="{ 'contrib-card--exited': member.exited }"
-      >
-        <header class="contrib-card__head">
-          <span class="contrib-card__ava" :style="{ background: member.color || '#8b5cf6' }">
-            {{ member.name.slice(0, 1) }}
-          </span>
-          <div class="contrib-card__who">
-            <span class="contrib-card__name">
-              {{ member.name }}
-              <el-tag v-if="member.exited" size="small" type="info" effect="plain" round>已退出</el-tag>
+    <!-- 成员统计卡片：在组成员与历史成员两个分区 -->
+    <template v-if="members.length">
+      <p v-if="activeMembers.length" class="contrib__section-title">
+        在组成员（{{ activeMembers.length }}）
+      </p>
+      <div v-if="activeMembers.length" class="contrib__grid">
+        <article
+          v-for="member in activeMembers"
+          :key="member.id"
+          class="contrib-card"
+        >
+          <header class="contrib-card__head">
+            <span class="contrib-card__ava" :style="{ background: member.color || '#8b5cf6' }">
+              {{ member.name.slice(0, 1) }}
             </span>
-            <span class="contrib-card__role">{{ member.role || '组员' }}</span>
+            <div class="contrib-card__who">
+              <span class="contrib-card__name">{{ member.name }}</span>
+              <span class="contrib-card__role">{{ member.role || '组员' }}</span>
+            </div>
+          </header>
+          <div class="contrib-card__nums">
+            <div class="contrib-num">
+              <span class="contrib-num__value">{{ memberStats.get(member.id).tasksTotal }}</span>
+              <span class="contrib-num__label">负责任务</span>
+            </div>
+            <div class="contrib-num">
+              <span class="contrib-num__value contrib-num__value--done">{{ memberStats.get(member.id).tasksDone }}</span>
+              <span class="contrib-num__label">已完成</span>
+            </div>
+            <div class="contrib-num">
+              <span class="contrib-num__value contrib-num__value--dlv">{{ memberStats.get(member.id).deliverableCount }}</span>
+              <span class="contrib-num__label">提交成果</span>
+            </div>
+            <div class="contrib-num">
+              <span class="contrib-num__value contrib-num__value--hand">
+                {{ memberStats.get(member.id).handoverOut + memberStats.get(member.id).handoverIn }}
+              </span>
+              <span class="contrib-num__label">参与交接</span>
+            </div>
           </div>
-        </header>
-        <div class="contrib-card__nums">
-          <div class="contrib-num">
-            <span class="contrib-num__value">{{ memberStats.get(member.id).tasksTotal }}</span>
-            <span class="contrib-num__label">负责任务</span>
+          <!-- 任务完成率（客观任务口径，非综合评分）：明确百分比与完成数量 -->
+          <div v-if="memberStats.get(member.id).tasksTotal > 0" class="contrib-card__rate">
+            <div class="contrib-card__rate-head">
+              <span>任务完成率</span>
+              <span class="contrib-card__rate-num">
+                {{ Math.round((memberStats.get(member.id).tasksDone / memberStats.get(member.id).tasksTotal) * 100) }}%
+                （{{ memberStats.get(member.id).tasksDone }}/{{ memberStats.get(member.id).tasksTotal }}）
+              </span>
+            </div>
+            <el-progress
+              class="contrib-card__bar"
+              :percentage="Math.round((memberStats.get(member.id).tasksDone / memberStats.get(member.id).tasksTotal) * 100)"
+              :stroke-width="6"
+              :show-text="false"
+            />
           </div>
-          <div class="contrib-num">
-            <span class="contrib-num__value contrib-num__value--done">{{ memberStats.get(member.id).tasksDone }}</span>
-            <span class="contrib-num__label">已完成</span>
-          </div>
-          <div class="contrib-num">
-            <span class="contrib-num__value contrib-num__value--dlv">{{ memberStats.get(member.id).deliverableCount }}</span>
-            <span class="contrib-num__label">提交成果</span>
-          </div>
-          <div class="contrib-num">
-            <span class="contrib-num__value contrib-num__value--hand">
-              {{ memberStats.get(member.id).handoverOut + memberStats.get(member.id).handoverIn }}
-            </span>
-            <span class="contrib-num__label">参与交接</span>
-          </div>
+          <p v-else class="contrib-card__norate">暂无负责任务</p>
+        </article>
+      </div>
+
+      <template v-if="exitedMembers.length">
+        <p class="contrib__section-title contrib__section-title--former">
+          历史成员（{{ exitedMembers.length }}）
+        </p>
+        <div class="contrib__grid contrib__grid--former">
+          <article
+            v-for="member in exitedMembers"
+            :key="member.id"
+            class="contrib-card contrib-card--exited"
+          >
+            <header class="contrib-card__head">
+              <span class="contrib-card__ava contrib-card__ava--gray" :style="{ background: member.color || '#8b5cf6' }">
+                {{ member.name.slice(0, 1) }}
+              </span>
+              <div class="contrib-card__who">
+                <span class="contrib-card__name">
+                  {{ member.name }}
+                  <el-tag size="small" type="info" effect="plain" round>已退出</el-tag>
+                </span>
+                <span class="contrib-card__role">退出前身份：{{ member.role || '组员' }}</span>
+              </div>
+            </header>
+            <div class="contrib-card__nums">
+              <div class="contrib-num">
+                <span class="contrib-num__value">{{ memberStats.get(member.id).tasksTotal }}</span>
+                <span class="contrib-num__label">负责任务</span>
+              </div>
+              <div class="contrib-num">
+                <span class="contrib-num__value contrib-num__value--done">{{ memberStats.get(member.id).tasksDone }}</span>
+                <span class="contrib-num__label">已完成</span>
+              </div>
+              <div class="contrib-num">
+                <span class="contrib-num__value contrib-num__value--dlv">{{ memberStats.get(member.id).deliverableCount }}</span>
+                <span class="contrib-num__label">提交成果</span>
+              </div>
+              <div class="contrib-num">
+                <span class="contrib-num__value contrib-num__value--hand">
+                  {{ memberStats.get(member.id).handoverOut + memberStats.get(member.id).handoverIn }}
+                </span>
+                <span class="contrib-num__label">参与交接</span>
+              </div>
+            </div>
+            <div v-if="memberStats.get(member.id).tasksTotal > 0" class="contrib-card__rate">
+              <div class="contrib-card__rate-head">
+                <span>任务完成率</span>
+                <span class="contrib-card__rate-num">
+                  {{ Math.round((memberStats.get(member.id).tasksDone / memberStats.get(member.id).tasksTotal) * 100) }}%
+                  （{{ memberStats.get(member.id).tasksDone }}/{{ memberStats.get(member.id).tasksTotal }}）
+                </span>
+              </div>
+              <el-progress
+                class="contrib-card__bar"
+                :percentage="Math.round((memberStats.get(member.id).tasksDone / memberStats.get(member.id).tasksTotal) * 100)"
+                :stroke-width="6"
+                :show-text="false"
+              />
+            </div>
+            <p v-else class="contrib-card__norate">暂无负责任务</p>
+          </article>
         </div>
-        <!-- 该成员任务的完成进度条（无任务时不显示） -->
-        <el-progress
-          v-if="memberStats.get(member.id).tasksTotal > 0"
-          class="contrib-card__bar"
-          :percentage="Math.round((memberStats.get(member.id).tasksDone / memberStats.get(member.id).tasksTotal) * 100)"
-          :stroke-width="6"
-          :show-text="false"
-        />
-      </article>
-    </div>
+      </template>
+    </template>
     <p v-else class="contrib__empty">项目还没有成员，添加成员后将在这里显示参与统计。</p>
     <p v-if="members.length && !hasAnyRecord" class="contrib__empty contrib__empty--hint">
       暂无任务与成果记录，分配任务或提交成果后会自动统计。
@@ -155,6 +230,17 @@ function printReport() {
 </template>
 
 <style scoped>
+.contrib__section-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-700, #374151);
+  margin-bottom: 10px;
+}
+
+.contrib__section-title--former {
+  margin-top: 16px;
+}
+
 .contrib__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -164,12 +250,20 @@ function printReport() {
 .contrib-card {
   border: 1px solid var(--border-base);
   border-radius: var(--radius-lg);
-  background: var(--bg-page, #f7f8fc);
+  background: var(--surface, #fff);
   padding: 14px;
 }
 
+/* 历史成员轻微弱化：降低不透明度 + 浅灰底，姓名与数字仍清楚可读 */
 .contrib-card--exited {
-  opacity: 0.72;
+  background: #fafbfd;
+  border-style: dashed;
+  opacity: 0.92;
+}
+
+.contrib-card--exited .contrib-card__ava--gray {
+  filter: grayscale(0.35);
+  opacity: 0.85;
 }
 
 .contrib-card__head {
@@ -200,17 +294,17 @@ function printReport() {
 }
 
 .contrib-card__name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-900, #1f2937);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink-900, #111827);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .contrib-card__role {
-  font-size: 12px;
-  color: var(--ink-300);
+  font-size: 13px;
+  color: var(--ink-500, #6b7280);
 }
 
 .contrib-card__nums {
@@ -223,17 +317,19 @@ function printReport() {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
   gap: 2px;
 }
 
 .contrib-num__value {
-  font-size: 18px;
+  font-size: 24px;
   font-weight: 800;
-  color: var(--ink-900, #1f2937);
+  line-height: 1.1;
+  color: var(--ink-900, #111827);
 }
 
 .contrib-num__value--done {
-  color: #67c23a;
+  color: #389e3f;
 }
 
 .contrib-num__value--dlv {
@@ -241,16 +337,48 @@ function printReport() {
 }
 
 .contrib-num__value--hand {
-  color: #e6a23c;
+  color: #b07a1a;
 }
 
 .contrib-num__label {
-  font-size: 11px;
-  color: var(--ink-300);
+  font-size: 13px;
+  color: var(--ink-500, #6b7280);
+}
+
+/* 任务完成率：说明文字与百分比同行、与进度条对齐 */
+.contrib-card__rate {
+  margin-top: 10px;
+}
+
+.contrib-card__rate-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-500, #6b7280);
+  margin-bottom: 6px;
+}
+
+.contrib-card__rate-num {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-900, #111827);
+  white-space: nowrap;
 }
 
 .contrib-card__bar {
+  --el-progress-text-color: var(--ink-500, #6b7280);
+}
+
+.contrib-card__norate {
   margin-top: 10px;
+  font-size: 13px;
+  color: var(--ink-500, #6b7280);
+  background: #f5f6fb;
+  border-radius: 8px;
+  padding: 6px 10px;
+  text-align: center;
 }
 
 .contrib__empty {
@@ -315,6 +443,15 @@ function printReport() {
 @media (max-width: 640px) {
   .contrib__grid {
     grid-template-columns: 1fr;
+  }
+
+  /* 手机端：24px 数字在四列网格内不溢出，名称与标签保持单行 */
+  .contrib-num__value {
+    font-size: 24px;
+  }
+
+  .contrib-card__rate-head {
+    flex-wrap: wrap;
   }
 }
 </style>

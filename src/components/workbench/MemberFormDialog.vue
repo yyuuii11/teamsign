@@ -69,6 +69,30 @@ function handleBeforeClose() {
   requestClose()
 }
 
+/** 当前项目的在任组长（排除正在编辑的成员自己） */
+const existingLeader = computed(() => {
+  const members = projectStore.getProject(props.projectId)?.members ?? []
+  return members.find((item) => item.role === '组长' && item.id !== props.member?.id) || null
+})
+
+/**
+ * 本次保存是否会发生组长交接：
+ * 把普通组员（或新成员）设为组长，且项目中已有其他组长时，
+ * 原组长会在同一次保存中自动变为组员（数据层原子保证，不出现两名组长）
+ */
+const willSwapLeader = computed(
+  () => form.role === '组长' && existingLeader.value !== null
+)
+
+/** 编辑唯一组长并把他降为组员 → 数据层会拒绝，提前给出明确提示 */
+const willLoseOnlyLeader = computed(() => {
+  const members = projectStore.getProject(props.projectId)?.members ?? []
+  const isSoleLeader =
+    props.member?.role === '组长' &&
+    members.filter((item) => item.role === '组长' && item.id !== props.member?.id).length === 0
+  return isEdit.value && isSoleLeader && form.role === '组员'
+})
+
 const rules = {
   name: [
     {
@@ -97,6 +121,26 @@ async function handleSubmit() {
     return
   }
 
+  // 唯一组长不能直接降为组员：项目不能没有组长，更换组长应走交接流程
+  if (willLoseOnlyLeader.value) {
+    ElMessage.warning('项目至少需要一名组长。请先把其他成员设为组长（原组长会自动变为组员），或通过退出交接流程更换组长')
+    return
+  }
+
+  // 组长交接确认：明确提示原组长将变为组员，确认后一次性完成身份调整
+  if (willSwapLeader.value) {
+    const newLeaderName = isEdit.value ? name : name
+    try {
+      await ElMessageBox.confirm(
+        `项目中已有组长「${existingLeader.value.name}」。保存后「${existingLeader.value.name}」将自动变为组员，由「${newLeaderName}」接任组长。`,
+        '组长交接确认',
+        { type: 'warning', confirmButtonText: '确认交接', cancelButtonText: '取消' }
+      )
+    } catch {
+      return // 用户取消，不做任何修改
+    }
+  }
+
   const payload = { name, role: form.role }
   // 数据层保存失败时返回 null，保持弹窗打开，不让用户误以为保存成功
   const result = isEdit.value
@@ -107,7 +151,13 @@ async function handleSubmit() {
     ElMessage.error('保存失败，数据未能写入本地存储')
     return
   }
-  ElMessage.success(isEdit.value ? '成员信息已更新' : `已添加成员「${name}」`)
+  ElMessage.success(
+    willSwapLeader.value
+      ? `已完成组长交接，「${existingLeader.value.name}」已变为组员`
+      : isEdit.value
+        ? '成员信息已更新'
+        : `已添加成员「${name}」`
+  )
   emit('saved')
   emit('update:modelValue', false)
 }
@@ -140,6 +190,10 @@ async function handleSubmit() {
             {{ role }}
           </el-radio-button>
         </el-radio-group>
+        <!-- 组长交接预告：保存后原组长自动变为组员 -->
+        <p v-if="willSwapLeader" class="member-form__leader-tip">
+          项目已有组长「{{ existingLeader.name }}」，保存后「{{ existingLeader.name }}」将变为组员，由{{ isEdit ? '该成员' : '新成员' }}接任组长。
+        </p>
       </el-form-item>
     </el-form>
 
@@ -155,5 +209,15 @@ async function handleSubmit() {
 <style scoped>
 :deep(.el-dialog) {
   border-radius: var(--radius-lg);
+}
+
+.member-form__leader-tip {
+  font-size: 12px;
+  color: #b45309;
+  background: #fef3c7;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin-top: 8px;
+  line-height: 1.6;
 }
 </style>

@@ -32,6 +32,16 @@ const project = computed(() => projectStore.getProject(route.params.id))
 const members = computed(() => project.value?.members ?? [])
 const formerMembers = computed(() => project.value?.formerMembers ?? [])
 const tasks = computed(() => project.value?.tasks ?? [])
+/**
+ * 成员展示排序：组长始终排第一，其余组员保持原有顺序（稳定排序）。
+ * 仅影响成员管理区的展示顺序，不改动 store 数据与贡献统计口径；
+ * computed 随组长交接自动重排，无需刷新页面。
+ */
+const sortedMembers = computed(() =>
+  [...members.value].sort(
+    (a, b) => (b.role === '组长') - (a.role === '组长')
+  )
+)
 
 /* ---- 任务列表排序（纯展示，不修改任务数据） ---- */
 const sortMode = ref('priority')
@@ -95,15 +105,45 @@ function openMemberEdit(member) {
   memberDialogVisible.value = true
 }
 
-/* ---- 成员退出：无未完成任务直接确认；有则进入交接流程 ---- */
+/* ---- 成员退出：组长身份交接与任务交接独立判断 ----
+ * - 唯一组长退出（即使无未完成任务）→ 必须走交接弹窗确定新组长
+ * - 普通组员无未完成任务 → 直接确认退出
+ * - 多组长历史异常中的组长退出 → 直接确认退出（保留其他组长，退出后可修复）
+ */
 const handoverVisible = ref(false)
 const exitingMember = ref(null)
+
+/** 当前在任组长列表（用于异常检测与修复） */
+const leaderList = computed(() => members.value.filter((member) => member.role === '组长'))
+const leaderAnomaly = computed(() => leaderList.value.length > 1)
+
+/* ---- 多组长修复 ---- */
+const repairVisible = ref(false)
+const repairKeepId = ref('')
+
+function handleRepair() {
+  if (!repairKeepId.value) return
+  const keepName = leaderList.value.find((m) => m.id === repairKeepId.value)?.name || ''
+  if (projectStore.fixLeaderConflict(project.value.id, repairKeepId.value)) {
+    ElMessage.success(`已保留「${keepName}」为组长，其余组长已调整为组员`)
+    repairVisible.value = false
+    repairKeepId.value = ''
+  } else {
+    ElMessage.error('修复失败，数据保持原样，请重试')
+  }
+}
 
 function handleExit(member) {
   const unfinished = tasks.value.filter(
     (task) => task.assigneeId === member.id && task.status !== 'done'
   )
-  if (unfinished.length === 0) {
+  const otherLeaders = members.value.filter(
+    (item) => item.role === '组长' && item.id !== member.id
+  )
+  const isSoleLeader = member.role === '组长' && otherLeaders.length === 0
+  // 组长身份交接与任务交接是两个独立条件：
+  // 无未完成任务且不是唯一组长（普通组员 / 多组长异常中的组长）→ 直接确认退出
+  if (unfinished.length === 0 && !isSoleLeader) {
     ElMessageBox.confirm(
       `确定将「${member.name}」移出项目吗？其历史贡献将保留在历史成员记录中。`,
       '移出成员',
@@ -125,6 +165,7 @@ function handleExit(member) {
       .catch(() => {}) // 用户取消，不做任何操作
     return
   }
+  // 有未完成任务，或退出的是组长（必须先确定新组长）：进入交接弹窗
   exitingMember.value = member
   handoverVisible.value = true
 }
@@ -395,9 +436,24 @@ function resetStorage() {
             <el-button type="primary" round @click="openMemberCreate">＋ 添加成员</el-button>
           </div>
 
+          <!-- 历史异常提示：项目中存在多名组长，需用户明确选择保留哪一位 -->
+          <el-alert
+            v-if="leaderAnomaly"
+            type="warning"
+            :closable="false"
+            class="pd-leader-anomaly"
+          >
+            <template #title>
+              检测到项目中有 {{ leaderList.length }} 位组长（{{ leaderList.map((m) => m.name).join('、') }}），角色数据异常。请选择保留哪一位组长，其余将调整为组员（不会删除任何数据）。
+              <el-button type="warning" size="small" round class="pd-leader-anomaly__btn" @click="repairVisible = true">
+                去处理
+              </el-button>
+            </template>
+          </el-alert>
+
           <div v-if="members.length" class="member-grid">
             <MemberCard
-              v-for="member in members"
+              v-for="member in sortedMembers"
               :key="member.id"
               :member="member"
               @edit="openMemberEdit"
@@ -434,6 +490,31 @@ function resetStorage() {
     </footer>
 
     <!-- 添加 / 编辑成员弹窗 -->
+    <!-- 多组长修复弹窗：由用户明确选择保留哪位组长，不做自动指定 -->
+    <el-dialog
+      v-model="repairVisible"
+      append-to-body
+      title="修复组长冲突"
+      width="min(92vw, 440px)"
+      :close-on-click-modal="false"
+    >
+      <p class="pd-repair__desc">
+        项目中存在多位组长。请选择要保留的组长，其余组长将调整为普通组员；
+        已完成任务、成果记录和成员贡献不受影响。
+      </p>
+      <el-radio-group v-model="repairKeepId" class="pd-repair__options">
+        <el-radio v-for="leader in leaderList" :key="leader.id" :value="leader.id" border>
+          {{ leader.name }}（组长）
+        </el-radio>
+      </el-radio-group>
+      <template #footer>
+        <el-button round @click="repairVisible = false">取消</el-button>
+        <el-button type="primary" round :disabled="!repairKeepId" @click="handleRepair">
+          确认保留
+        </el-button>
+      </template>
+    </el-dialog>
+
     <MemberFormDialog
       v-model="memberDialogVisible"
       :project-id="project?.id ?? ''"
@@ -651,6 +732,29 @@ function resetStorage() {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+/* ---- 多组长异常提示与修复弹窗 ---- */
+.pd-leader-anomaly {
+  margin-bottom: 16px;
+}
+
+.pd-leader-anomaly__btn {
+  margin-left: 8px;
+}
+
+.pd-repair__desc {
+  font-size: 13px;
+  color: var(--ink-500);
+  line-height: 1.7;
+  margin-bottom: 14px;
+}
+
+.pd-repair__options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
 }
 
 /* ---- 排序控件 ---- */

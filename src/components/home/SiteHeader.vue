@@ -1,7 +1,16 @@
 <script setup>
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import BrandLogo from '../BrandLogo.vue'
+import { authStore } from '../../store/authStore.js'
+
+const router = useRouter()
 
 defineEmits(['open-roadmap'])
+
+// 演示登录状态（课程演示用，非真实身份认证）
+// 顶部入口合并为唯一主按钮：未登录显示「登录」，已登录显示「工作台」
+const loggedIn = computed(() => authStore.state.loggedIn)
 
 // 使用 hash 路由后，页内定位改为 JS 滚动，避免裸锚点破坏路由地址
 const navLinks = [
@@ -36,18 +45,44 @@ function scrollToSection(target) {
         >
           {{ link.label }}
         </button>
-        <router-link to="/workbench" class="header__link">工作台</router-link>
+        <button
+          type="button"
+          class="header__link"
+          @click="$emit('open-roadmap')"
+        >
+          产品功能
+        </button>
       </nav>
 
       <div class="header__actions">
+        <!-- 唯一主入口：未登录 → 登录页；已登录 → 工作台（退出入口在工作台顶栏） -->
         <el-button
+          v-if="loggedIn"
           class="header__cta"
           type="primary"
           round
-          @click="$emit('open-roadmap')"
+          @click="router.push({ name: 'workbench' })"
         >
-          查看产品功能
+          工作台
         </el-button>
+        <template v-else>
+          <el-button
+            class="header__cta"
+            round
+            plain
+            @click="router.push({ name: 'login' })"
+          >
+            登录
+          </el-button>
+          <el-button
+            class="header__cta"
+            type="primary"
+            round
+            @click="router.push({ name: 'login' })"
+          >
+            开始使用
+          </el-button>
+        </template>
       </div>
     </div>
   </header>

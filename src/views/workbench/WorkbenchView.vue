@@ -6,6 +6,7 @@ import BrandLogo from '../../components/BrandLogo.vue'
 import ProjectCard from '../../components/workbench/ProjectCard.vue'
 import ProjectFormDialog from '../../components/workbench/ProjectFormDialog.vue'
 import { projectStore, STORAGE_KEY } from '../../store/projectStore.js'
+import { authStore } from '../../store/authStore.js'
 import { listTaskRisks, RISK_LEVELS } from '../../utils/riskAssess.js'
 import { useTodayKey } from '../../composables/useTodayKey.js'
 
@@ -182,6 +183,13 @@ async function handleRemove(project) {
   }
 }
 
+/* ---- 退出演示登录：只清除登录标记，项目数据保留 ---- */
+function handleDemoLogout() {
+  authStore.logout()
+  ElMessage.success('已退出演示登录（项目数据保留在本浏览器）')
+  router.push({ name: 'home' })
+}
+
 /* ---- 本地数据损坏后的手动恢复 ---- */
 function resetStorage() {
   ElMessageBox.confirm(
@@ -207,9 +215,21 @@ function resetStorage() {
     <header class="wb-header">
       <div class="container wb-header__inner">
         <BrandLogo :size="34" />
-        <el-button round @click="router.push({ name: 'home' })">
-          ← 返回首页
-        </el-button>
+        <div class="wb-header__actions">
+          <span v-if="authStore.state.loggedIn" class="wb-header__user">
+            演示登录 · {{ authStore.state.username }}
+          </span>
+          <el-button
+            v-if="authStore.state.loggedIn"
+            round
+            @click="handleDemoLogout"
+          >
+            退出演示登录
+          </el-button>
+          <el-button round @click="router.push({ name: 'home' })">
+            ← 返回首页
+          </el-button>
+        </div>
       </div>
     </header>
 
@@ -407,6 +427,28 @@ function resetStorage() {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.wb-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wb-header__user {
+  font-size: 13px;
+  color: var(--ink-500);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .wb-header__user {
+    display: none;
+  }
+
+  .wb-header__actions :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
 }
 
 .wb-main {

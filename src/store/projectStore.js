@@ -342,6 +342,11 @@ function getMemberById(projectId, memberId) {
 
 /* ================= 成员 ================= */
 
+/** 统计项目当前在任组长（用于组长唯一性约束） */
+function countLeaders(project) {
+  return project.members.filter((member) => member.role === '组长').length
+}
+
 function addMember(projectId, { name, role = '组员' }) {
   const project = findProject(projectId)
   if (!project) return null
@@ -349,6 +354,12 @@ function addMember(projectId, { name, role = '组员' }) {
   if (!trimmed) return null
   // 数据层重名防护：同一项目内在册成员不允许同名（UI 也有提示，这里兜底）
   if (project.members.some((member) => member.name === trimmed)) return null
+  // 组长唯一性约束：新成员以组长身份加入时，原组长同一次保存中自动降为组员，
+  // 保证任何时刻都不会出现两名在任组长（UI 侧会先弹确认提示）
+  const willBeLeader = role === '组长'
+  const prevLeader = willBeLeader
+    ? project.members.find((member) => member.role === '组长') || null
+    : null
   const member = {
     id: genId('m'),
     name: trimmed,
@@ -357,7 +368,9 @@ function addMember(projectId, { name, role = '组员' }) {
     createdAt: Date.now(),
   }
   project.members.push(member)
+  if (prevLeader) prevLeader.role = '组员'
   if (!save()) {
+    if (prevLeader) prevLeader.role = '组长' // 回滚原组长身份
     project.members.pop()
     return null
   }
@@ -375,18 +388,73 @@ function updateMember(projectId, memberId, patch) {
     if (project.members.some((item) => item.name === trimmed && item.id !== memberId)) return null
     patch = { ...patch, name: trimmed }
   }
+
+  // 组长唯一性约束：
+  // 1) 把普通组员提升为组长 → 原组长在同一保存中自动降为组员（原子交接，UI 需先确认提示）
+  // 2) 项目唯一组长不能被直接降为组员 → 拒绝，必须通过交接流程更换组长
+  const leaderBackups = []
+  if (typeof patch.role === 'string' && patch.role !== member.role) {
+    const otherLeaders = project.members.filter(
+      (item) => item.role === '组长' && item.id !== memberId
+    )
+    if (patch.role === '组长') {
+      otherLeaders.forEach((item) => {
+        leaderBackups.push({ id: item.id, role: item.role })
+      })
+    } else if (patch.role === '组员' && member.role === '组长' && otherLeaders.length === 0) {
+      return null // 项目不能没有组长，也不能用编辑功能绕过交接流程
+    }
+  }
+
   const backup = {}
   for (const key of Object.keys(patch)) backup[key] = member[key]
   const prevUpdatedAt = project.updatedAt
 
   Object.assign(member, patch)
+  if (leaderBackups.length > 0) {
+    // 提升为组长：原组长降级（与本次保存绑定，失败一起回滚）
+    leaderBackups.forEach((item) => {
+      const leader = project.members.find((m) => m.id === item.id)
+      if (leader) leader.role = '组员'
+    })
+  }
   project.updatedAt = Date.now()
   if (!save()) {
     Object.assign(member, backup)
+    leaderBackups.forEach((item) => {
+      const leader = project.members.find((m) => m.id === item.id)
+      if (leader) leader.role = item.role
+    })
     project.updatedAt = prevUpdatedAt
     return null
   }
   return member
+}
+
+/**
+ * 修复历史异常数据中的多名组长：用户明确指定保留哪一位，其余组长降为组员。
+ * 一次保存原子完成；不删除任何成员与任务数据。
+ */
+function fixLeaderConflict(projectId, keepLeaderId) {
+  const project = findProject(projectId)
+  if (!project) return false
+  const leaders = project.members.filter((member) => member.role === '组长')
+  if (!leaders.some((member) => member.id === keepLeaderId)) return false
+  const demoteBackups = leaders
+    .filter((member) => member.id !== keepLeaderId)
+    .map((member) => ({ id: member.id, role: member.role }))
+  demoteBackups.forEach((backup) => {
+    const member = project.members.find((m) => m.id === backup.id)
+    if (member) member.role = '组员'
+  })
+  if (!save()) {
+    demoteBackups.forEach((backup) => {
+      const member = project.members.find((m) => m.id === backup.id)
+      if (member) member.role = backup.role
+    })
+    return false
+  }
+  return true
 }
 
 /**
@@ -397,11 +465,14 @@ function updateMember(projectId, memberId, patch) {
  * - 所有修改完成后只调用一次 save()；校验不通过或保存失败均整体回滚，
  *   保证不会出现"部分任务交接成功、部分没改"的中间状态
  */
-function exitMember(projectId, memberId, handovers = []) {
+function exitMember(projectId, memberId, handovers = [], options = {}) {
   const project = findProject(projectId)
   if (!project) return false
   const member = project.members.find((item) => item.id === memberId)
   if (!member) return false
+
+  const isLeader = member.role === '组长'
+  const newLeaderId = options.newLeaderId || null
 
   const unfinished = project.tasks.filter(
     (task) => task.assigneeId === memberId && task.status !== 'done'
@@ -411,6 +482,14 @@ function exitMember(projectId, memberId, handovers = []) {
   const validAssigneeIds = new Set(
     project.members.filter((item) => item.id !== memberId).map((item) => item.id)
   )
+  // 组长身份交接与任务交接是两个独立条件：
+  // 只有当退出者是项目「唯一」组长时，才必须先指定新组长；
+  // 历史异常数据中存在其他组长时，允许直接退出并保留另一位组长（异常由修复流程处理）
+  const otherLeaders = project.members.filter(
+    (item) => item.role === '组长' && item.id !== memberId
+  )
+  const isSoleLeader = isLeader && otherLeaders.length === 0
+  if (isSoleLeader && !validAssigneeIds.has(newLeaderId)) return false
   // reason 为选填的交接原因，同一批交接共用
   const handoverMap = new Map()
   for (const item of handovers) {
@@ -433,6 +512,20 @@ function exitMember(projectId, memberId, handovers = []) {
     handovers: task.handovers ? [...task.handovers] : [],
   }))
 
+  // 组长交接：仅当退出者是唯一组长时才调整角色——接任者升为组长，保证项目组长唯一；
+  // 存在其他组长（历史异常）时不改动任何角色，保留现有组长
+  const roleBackups = []
+  if (isSoleLeader) {
+    for (const item of project.members) {
+      if (item.id === memberId) continue
+      const shouldBeLeader = item.id === newLeaderId
+      if ((item.role === '组长') !== shouldBeLeader) {
+        roleBackups.push({ id: item.id, role: item.role })
+        item.role = shouldBeLeader ? '组长' : '组员'
+      }
+    }
+  }
+
   // 1. 执行交接：更新负责人并写入交接记录（原负责人 / 新负责人 / 时间 / 原因）
   unfinished.forEach((task) => {
     const entry = handoverMap.get(task.id)
@@ -447,10 +540,11 @@ function exitMember(projectId, memberId, handovers = []) {
   // 2. 成员移入历史名单，保留全部信息与贡献记录
   const memberIndex = project.members.findIndex((item) => item.id === memberId)
   const [removed] = project.members.splice(memberIndex, 1)
+  const hadFormer = Array.isArray(project.formerMembers) // 回滚时用于恢复原始 undefined 形态
   project.formerMembers = [...(project.formerMembers || []), { ...removed, exitedAt: now }]
   project.updatedAt = now
 
-  // 3. 一次性保存；失败则整体回滚
+  // 3. 一次性保存；失败则整体回滚（任务交接 + 组长变更 + 成员移出）
   if (!save()) {
     unfinished.forEach((task) => {
       const backup = taskBackups.find((item) => item.id === task.id)
@@ -458,8 +552,14 @@ function exitMember(projectId, memberId, handovers = []) {
       task.updatedAt = backup.updatedAt
       task.handovers = backup.handovers
     })
+    roleBackups.forEach((backup) => {
+      const item = project.members.find((m) => m.id === backup.id)
+      if (item) item.role = backup.role
+    })
     project.members.splice(memberIndex, 0, removed)
-    project.formerMembers = (project.formerMembers || []).filter((item) => item.id !== memberId)
+    project.formerMembers = hadFormer
+      ? (project.formerMembers || []).filter((item) => item.id !== memberId)
+      : undefined
     return false
   }
   return true
@@ -622,6 +722,7 @@ export const projectStore = {
   addMember,
   updateMember,
   exitMember,
+  fixLeaderConflict,
   addTask,
   updateTask,
   removeTask,

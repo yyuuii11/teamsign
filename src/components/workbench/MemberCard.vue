@@ -10,7 +10,7 @@ defineEmits(['edit', 'exit'])
 </script>
 
 <template>
-  <article class="member-card">
+  <article class="member-card" :class="{ 'member-card--leader': member.role === '组长' }">
     <span class="member-card__avatar" :style="{ backgroundColor: member.color }">
       {{ member.name.slice(0, 1) }}
     </span>
@@ -56,6 +56,12 @@ defineEmits(['edit', 'exit'])
 .member-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-card-hover, var(--shadow-card));
+}
+
+/* 组长卡片：浅紫背景 + 紫色边框，轻微突出身份 */
+.member-card--leader {
+  background: #f8f5ff;
+  border-color: rgba(124, 58, 237, 0.45);
 }
 
 .member-card__avatar {
